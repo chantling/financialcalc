@@ -66,12 +66,36 @@ def normalize_ticker(raw: str) -> str:
     return TICKER_NORMALIZE.get(t, t)
 
 
+def _db_path_hint() -> str:
+    """Explain the likely cause of a path that does not resolve to a DB file."""
+    raw = settings.iv_tracker_db_path or ""
+    hints = []
+    if any(ord(ch) < 32 for ch in raw):
+        hints.append(
+            "the value contains control characters, so escape sequences in a "
+            r"double-quoted .env value (\b, \n, \t, ...) were decoded -- use "
+            "single quotes to keep a Windows path literal"
+        )
+    if "#" in raw or raw.rstrip().endswith(("/", "\\")):
+        hints.append(
+            "an unquoted '#' that follows whitespace starts a comment in .env; "
+            'quote values that contain "#"'
+        )
+    return "".join(f"; {h}" for h in hints)
+
+
 def _connect(readonly: bool = True) -> Optional[sqlite3.Connection]:
     """Open the IV-Tracker database, or None when it is not configured.
 
     Opens in URI mode=rw (read-write, never create) so a missing or
     incorrect path fails cleanly instead of creating a stray empty
     database file.
+
+    The path goes through Path.as_uri(), which percent-encodes every
+    character that is special in a URI -- spaces, "#", "%", "+", non-ASCII.
+    Concatenating the path into a "file:" URI by hand would be wrong: a
+    directory such as "#Python#" would be read as a fragment and SQLite
+    would open the wrong (or a nonexistent) file.
 
     Note: both modes open a read-write connection because the IV-Tracker DB
     uses WAL journal mode; readonly URI connections can fail when no writer
@@ -80,7 +104,14 @@ def _connect(readonly: bool = True) -> Optional[sqlite3.Connection]:
     """
     if not settings.iv_tracker_db_path:
         return None
-    uri = Path(settings.iv_tracker_db_path).resolve().as_uri() + "?mode=rw"
+    db_path = Path(settings.iv_tracker_db_path).expanduser()
+    if not db_path.is_file():
+        raise sqlite3.OperationalError(
+            f"IV-Tracker DB not found at {db_path} "
+            f"(IV_TRACKER_DB_PATH={settings.iv_tracker_db_path!r})"
+            f"{_db_path_hint()}"
+        )
+    uri = db_path.resolve().as_uri() + "?mode=rw"
     conn = sqlite3.connect(uri, uri=True, timeout=10.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA busy_timeout = 5000")

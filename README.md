@@ -26,6 +26,19 @@ LOG_LEVEL=INFO
 
 Optionally set `IV_TRACKER_DB_PATH` to an IV-Tracker SQLite database to enable the per-company assumption registry. Without it the server runs normally; every ticker is treated as a first run and assumption registration is unavailable.
 
+Paths may contain `#`, spaces and other URL-special characters; the registry builds a proper `file:` URI, so no escaping is needed there. The `.env` file has two traps worth knowing:
+
+- An unquoted `#` that follows whitespace starts a comment.
+- A **double-quoted** value decodes escapes, so `"C:\Temp\backups\t.db"` silently becomes a path containing a backspace, a newline and a tab.
+
+Use single quotes for Windows paths, which keeps backslashes and `#` literal:
+
+```
+IV_TRACKER_DB_PATH='D:\#Python#\#Financial#\IV-Tracker\data\iv_tracker.db'
+```
+
+Forward slashes also work (`D:/#Python#/...`). If the configured path cannot be opened, the error names the resolved path and points at whichever trap applies.
+
 ### MCP Client Configuration
 
 #### OpenCode Configuration
