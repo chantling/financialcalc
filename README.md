@@ -24,11 +24,13 @@ PORT=3000
 LOG_LEVEL=INFO
 ```
 
+Optionally set `IV_TRACKER_DB_PATH` to an IV-Tracker SQLite database to enable the per-company assumption registry. Without it the server runs normally; every ticker is treated as a first run and assumption registration is unavailable.
+
 ### MCP Client Configuration
 
 #### OpenCode Configuration
 
-Add to `C:\Users\John\.config\opencode\opencode.json`:
+Add to your opencode config (`~/.config/opencode/opencode.json` on Windows: `%USERPROFILE%\.config\opencode\opencode.json`):
 
 ```json
 {
@@ -46,7 +48,7 @@ Add to `C:\Users\John\.config\opencode\opencode.json`:
 
 #### Cline Configuration
 
-Add to `C:\Users\John\AppData\Roaming\Code\User\globalStorage\saoudrizwan.claude-dev\settings\cline_mcp_settings.json`:
+Add to your Cline MCP settings (`%APPDATA%\Code\User\globalStorage\saoudrizwan.claude-dev\settings\cline_mcp_settings.json`):
 
 ```json
 {

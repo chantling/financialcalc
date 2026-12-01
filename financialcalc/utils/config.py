@@ -17,9 +17,7 @@ class Settings(BaseSettings):
 
     alpha_vantage_api_key: Optional[str] = None
 
-    iv_tracker_db_path: str = (
-        r"C:\Users\John\Documents\#Python#\#Financial#\IV-Tracker\data\iv_tracker.db"
-    )
+    iv_tracker_db_path: Optional[str] = None
 
     # WACC / CAPM inputs
     risk_free_rate: float = 4.3  # fallback when ^TNX fetch fails (percent)

@@ -9,6 +9,7 @@ import json
 import logging
 import sqlite3
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from financialcalc.utils.config import settings
@@ -65,15 +66,22 @@ def normalize_ticker(raw: str) -> str:
     return TICKER_NORMALIZE.get(t, t)
 
 
-def _connect(readonly: bool = True) -> sqlite3.Connection:
-    """Open the IV-Tracker database.
+def _connect(readonly: bool = True) -> Optional[sqlite3.Connection]:
+    """Open the IV-Tracker database, or None when it is not configured.
+
+    Opens in URI mode=rw (read-write, never create) so a missing or
+    incorrect path fails cleanly instead of creating a stray empty
+    database file.
 
     Note: both modes open a read-write connection because the IV-Tracker DB
     uses WAL journal mode; readonly URI connections can fail when no writer
     process holds the -shm file open (e.g., the Streamlit app is closed).
     "readonly" callers only ever execute SELECTs.
     """
-    conn = sqlite3.connect(settings.iv_tracker_db_path, timeout=10.0)
+    if not settings.iv_tracker_db_path:
+        return None
+    uri = Path(settings.iv_tracker_db_path).resolve().as_uri() + "?mode=rw"
+    conn = sqlite3.connect(uri, uri=True, timeout=10.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA busy_timeout = 5000")
     return conn
@@ -197,6 +205,8 @@ def _read_registry_row(ticker: str) -> Optional[Dict[str, Any]]:
     except sqlite3.Error as e:
         logger.warning(f"Cannot open IV-Tracker DB: {e}")
         return None
+    if conn is None:
+        return None
     try:
         cur = conn.execute(
             "SELECT * FROM assumption_registry WHERE ticker = ?", (ticker,)
@@ -221,6 +231,8 @@ def _read_smoothed_iv(ticker: str) -> Optional[Dict[str, Any]]:
     try:
         conn = _connect(readonly=True)
     except sqlite3.Error:
+        return None
+    if conn is None:
         return None
     try:
         cur = conn.execute(
@@ -524,6 +536,12 @@ def register_assumptions(
         conn = _connect(readonly=False)
     except sqlite3.Error as e:
         raise ValidationError(f"Cannot open IV-Tracker DB for writing: {e}")
+    if conn is None:
+        raise ValidationError(
+            "IV-Tracker DB not configured: set IV_TRACKER_DB_PATH in the "
+            "environment or .env to enable the assumption registry. "
+            "Analyses can proceed without it (first-run guardrails apply)."
+        )
 
     try:
         _ensure_method_columns(conn)
